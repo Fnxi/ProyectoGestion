@@ -49,9 +49,24 @@ test("buildEvent includes required pipeline metadata and timing", () => {
     workflow_run_number: 45, status: "success", conclusion: "success",
     repository: "example/webapp", branch: "main", commit_sha: "abc123", actor: "octocat",
     trigger_event: "push", deployment_status: "success", environment: "production",
+    backend_test_status: "success", frontend_e2e_status: "success",
     duration_seconds: 300
   });
   expect(event.run_url).toBe("https://github.com/example/webapp/actions/runs/123");
+});
+
+test("buildEvent records backend and frontend quality gates separately", () => {
+  const event = buildEvent({
+    ...baseEnvironment,
+    PIPELINE_BACKEND_RESULT: "success",
+    PIPELINE_FRONTEND_E2E_RESULT: "failure"
+  }, {}, now);
+
+  expect(event).toMatchObject({
+    status: "failure",
+    backend_test_status: "success",
+    frontend_e2e_status: "failure"
+  });
 });
 
 test.each([

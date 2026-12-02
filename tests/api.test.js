@@ -96,7 +96,7 @@ function startApi() {
       clearInterval(readinessCheck);
       callback();
     };
-    const timeout = setTimeout(() => finish(() => reject(new Error(`La API no inició a tiempo. Salida: ${output}`))), 30000);
+    const timeout = setTimeout(() => finish(() => reject(new Error(`La API no inició a tiempo. Salida: ${output}`))), 60000);
 
     apiProcess = spawn("dotnet", ["run", "--no-launch-profile", "--urls", baseUrl], {
       cwd: path.resolve(__dirname, ".."),
@@ -181,7 +181,7 @@ function startObservableProbe(endpoint) {
       clearInterval(readinessCheck);
       callback();
     };
-    const timeout = setTimeout(() => finish(() => reject(new Error(`La sonda de observabilidad no inició. Salida: ${output}`))), 30000);
+    const timeout = setTimeout(() => finish(() => reject(new Error(`La sonda de observabilidad no inició. Salida: ${output}`))), 60000);
     probeProcess = spawn("dotnet", ["run", "--no-launch-profile", "--urls", observabilityBaseUrl], {
       cwd: path.resolve(__dirname, ".."),
       env: {

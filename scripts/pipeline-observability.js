@@ -27,7 +27,8 @@ function durationSeconds(startedAt, completedAt) {
 
 function buildEvent(env, timing = {}, now = new Date()) {
   const stageResults = {
-    test: env.PIPELINE_TEST_RESULT,
+    backend: env.PIPELINE_BACKEND_RESULT || env.PIPELINE_TEST_RESULT,
+    frontend_e2e: env.PIPELINE_FRONTEND_E2E_RESULT || env.PIPELINE_TEST_RESULT,
     publish: env.PIPELINE_PUBLISH_RESULT,
     deploy: env.PIPELINE_DEPLOY_RESULT
   };
@@ -59,6 +60,8 @@ function buildEvent(env, timing = {}, now = new Date()) {
       ? env.PIPELINE_ENVIRONMENT || null
       : null,
     test_status: env.PIPELINE_TEST_RESULT || "skipped",
+    backend_test_status: env.PIPELINE_BACKEND_RESULT || env.PIPELINE_TEST_RESULT || "skipped",
+    frontend_e2e_status: env.PIPELINE_FRONTEND_E2E_RESULT || env.PIPELINE_TEST_RESULT || "skipped",
     publish_status: env.PIPELINE_PUBLISH_RESULT || "skipped"
   };
 }

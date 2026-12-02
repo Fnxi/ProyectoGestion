@@ -18,6 +18,9 @@ jobs:
   test:
     name: Tests and coverage
     runs-on: ubuntu-latest
+    outputs:
+      backend_result: ${{ steps.backend-tests.outcome }}
+      frontend_e2e_result: ${{ steps.frontend-e2e.outcome }}
 
     steps:
       - name: Checkout
@@ -46,10 +49,15 @@ jobs:
       - name: Install coverage collector
         run: dotnet tool install --global dotnet-coverage
 
-      - name: Run integration tests with coverage
+      - name: Run backend integration tests with coverage
+        id: backend-tests
+        continue-on-error: true
         run: dotnet-coverage collect "npm test" --settings coverage.runsettings --output coverage/coverage.cobertura.xml --output-format cobertura
 
-      - name: Run Playwright end-to-end tests
+      - name: Run frontend Playwright end-to-end tests
+        id: frontend-e2e
+        if: always()
+        continue-on-error: true
         run: npm run test:e2e
 
       - name: Upload Playwright report
@@ -61,12 +69,23 @@ jobs:
           if-no-files-found: ignore
 
       - name: Enforce 70 percent line coverage
+        if: steps.backend-tests.outcome == 'success'
         shell: bash
         run: |
           line_rate=$(sed -n 's/.*line-rate="\([0-9.]*\)".*/\1/p' coverage/coverage.cobertura.xml | head -n 1)
           coverage=$(awk "BEGIN { printf \"%.2f\", $line_rate * 100 }")
           echo "Backend line coverage: ${coverage}%"
-          awk "BEGIN { exit !($coverage >= 70) }"
+           awk "BEGIN { exit !($coverage >= 70) }"
+
+      - name: Enforce quality gates
+        if: always()
+        shell: bash
+        run: |
+          test_result='${{ steps.backend-tests.outcome }}'
+          e2e_result='${{ steps.frontend-e2e.outcome }}'
+          echo "Backend integration and coverage: ${test_result}"
+          echo "Frontend Playwright E2E: ${e2e_result}"
+          [ "$test_result" = success ] && [ "$e2e_result" = success ]
 
       - name: Upload coverage report
         uses: actions/upload-artifact@v4
@@ -251,6 +270,8 @@ jobs:
           OPENOBSERVE_USERNAME: ${{ secrets.OPENOBSERVE_USERNAME }}
           OPENOBSERVE_PASSWORD: ${{ secrets.OPENOBSERVE_PASSWORD }}
           PIPELINE_TEST_RESULT: ${{ needs.test.result }}
+          PIPELINE_BACKEND_RESULT: ${{ needs.test.outputs.backend_result }}
+          PIPELINE_FRONTEND_E2E_RESULT: ${{ needs.test.outputs.frontend_e2e_result }}
           PIPELINE_PUBLISH_RESULT: ${{ needs.publish.result }}
           PIPELINE_DEPLOY_RESULT: ${{ needs.deploy.result }}
           PIPELINE_ENVIRONMENT: production

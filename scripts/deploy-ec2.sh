@@ -11,6 +11,10 @@ GREEN_PORT=8082
 
 mkdir -p "$DEPLOY_DIR"
 
+# Los servicios de OpenObserve y el Collector comparten esta red interna.
+# Se crea de forma idempotente para que cada despliegue conserve la telemetría.
+docker network create observability >/dev/null 2>&1 || true
+
 if ! command -v docker >/dev/null || ! command -v curl >/dev/null || ! command -v nginx >/dev/null; then
   echo "Docker, curl and Nginx must be installed before the first deployment." >&2
   exit 1
@@ -37,9 +41,16 @@ docker volume create "$APP_NAME-data" >/dev/null
 docker run -d --restart unless-stopped \
   --name "$next_name" \
   --publish "127.0.0.1:${next_port}:80" \
+  --network observability \
   --mount "type=volume,source=${APP_NAME}-data,target=/data" \
   --env DatabasePath=/data/webapp.db \
   --env AllowInsecureHttp=true \
+  --env OTEL_SERVICE_NAME=webapp-api \
+  --env OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf \
+  --env OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://otel-collector:4318/v1/traces \
+  --env OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://otel-collector:4318/v1/metrics \
+  --env OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=http://otel-collector:4318/v1/logs \
+  --env OTEL_METRIC_EXPORT_INTERVAL=10000 \
   "$IMAGE"
 
 for _ in $(seq 1 30); do
