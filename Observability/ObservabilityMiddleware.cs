@@ -10,6 +10,7 @@ public sealed class ObservabilityMiddleware(RequestDelegate next)
     {
         var route = GetRoute(context);
         var method = context.Request.Method;
+        var clientAddress = GetClientAddress(context);
         var stopwatch = Stopwatch.StartNew();
         using var activity = WebAppTelemetry.ActivitySource.StartActivity("webapp.http.request", ActivityKind.Internal);
         activity?.SetTag("http.request.method", method);
@@ -36,6 +37,8 @@ public sealed class ObservabilityMiddleware(RequestDelegate next)
                 { "http.response.status_code", statusCode }
             };
             WebAppTelemetry.HttpRequestCounter.Add(1, tags);
+            tags.Add("client.address", clientAddress);
+            WebAppTelemetry.HttpClientRequestCounter.Add(1, tags);
             WebAppTelemetry.HttpDuration.Record(stopwatch.Elapsed.TotalMilliseconds, tags);
 
             if (statusCode >= 400)
@@ -56,4 +59,15 @@ public sealed class ObservabilityMiddleware(RequestDelegate next)
         (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText
         ?? context.GetEndpoint()?.DisplayName
         ?? "unmatched";
+
+    private static string GetClientAddress(HttpContext context)
+    {
+        var forwardedAddress = context.Request.Headers["X-Forwarded-For"].FirstOrDefault()
+            ?.Split(',', 2)[0]
+            .Trim();
+
+        return string.IsNullOrWhiteSpace(forwardedAddress)
+            ? context.Connection.RemoteIpAddress?.ToString() ?? "unknown"
+            : forwardedAddress;
+    }
 }
