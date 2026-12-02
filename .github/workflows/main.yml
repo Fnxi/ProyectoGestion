@@ -161,12 +161,12 @@ jobs:
         shell: bash
         env:
           EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
-          EC2_SSH_HOST_KEY: ${{ secrets.EC2_SSH_HOST_KEY }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
         run: |
           install -d -m 700 ~/.ssh
           printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
-          printf '%s\n' "$EC2_SSH_HOST_KEY" > ~/.ssh/known_hosts
+          ssh-keyscan -H -t ed25519 "$EC2_HOST" >> ~/.ssh/known_hosts 2>/dev/null
 
       - name: Validate deployment configuration
         shell: bash
@@ -174,10 +174,9 @@ jobs:
           EC2_HOST: ${{ secrets.EC2_HOST }}
           EC2_USER: ${{ secrets.EC2_USER }}
           EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
-          EC2_SSH_HOST_KEY: ${{ secrets.EC2_SSH_HOST_KEY }}
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
         run: |
-          for setting in EC2_HOST EC2_USER EC2_SSH_KEY EC2_SSH_HOST_KEY DOCKERHUB_USERNAME; do
+          for setting in EC2_HOST EC2_USER EC2_SSH_KEY DOCKERHUB_USERNAME; do
             if [ -z "${!setting}" ]; then
               echo "::error title=Missing deployment configuration::Required secret ${setting} is not configured."
               exit 1
